@@ -33,21 +33,34 @@ from pgmpy.factors.discrete import TabularCPD
 from pgmpy.inference import VariableElimination
 
 model = DiscreteBayesianNetwork([
-    ('Cloudy', 'Sprinkler'),
-    ('Cloudy', 'Rain'),
-    ('Sprinkler', 'WetGrass'),
-    ('Rain', 'WetGrass')
+    ('Humidity', 'Rain'),
+    ('Temperature', 'Rain')
 ])
 
-cpd_c = TabularCPD('Cloudy', 2, [[0.5], [0.5]])
-cpd_s = TabularCPD('Sprinkler', 2, [[0.5, 0.1], [0.5, 0.9]], evidence=['Cloudy'], evidence_card=[2])
-cpd_r = TabularCPD('Rain', 2, [[0.8, 0.2], [0.2, 0.8]], evidence=['Cloudy'], evidence_card=[2])
-cpd_w = TabularCPD('WetGrass', 2, [[0.99, 0.2, 0.1, 0.01], [0.01, 0.8, 0.9, 0.99]], evidence=['Sprinkler', 'Rain'], evidence_card=[2, 2])
+h = TabularCPD('Humidity', 3, [[0.2], [0.5], [0.3]],
+               state_names={'Humidity': ['Low', 'Medium', 'High']})
 
-model.add_cpds(cpd_c, cpd_s, cpd_r, cpd_w)
+t = TabularCPD('Temperature', 3, [[0.3], [0.4], [0.3]],
+               state_names={'Temperature': ['Low', 'Medium', 'High']})
 
-inference = VariableElimination(model)
-result = inference.query(['WetGrass'], evidence={'Cloudy': 1})
+r = TabularCPD('Rain', 2, [
+    [0.95, 0.90, 0.80, 0.90, 0.75, 0.55, 0.80, 0.55, 0.30],
+    [0.05, 0.10, 0.20, 0.10, 0.25, 0.45, 0.20, 0.45, 0.70]
+], evidence=['Humidity', 'Temperature'],
+   evidence_card=[3, 3],
+   state_names={
+       'Rain': ['No', 'Yes'],
+       'Humidity': ['Low', 'Medium', 'High'],
+       'Temperature': ['Low', 'Medium', 'High']
+   })
+
+model.add_cpds(h, t, r)
+print(model.check_model())
+
+result = VariableElimination(model).query(
+    ['Rain'],
+    evidence={'Humidity': 'High', 'Temperature': 'High'}
+)
 
 print(result)
 ```
