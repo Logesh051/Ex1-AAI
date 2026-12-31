@@ -1,134 +1,109 @@
-<H3>Name : Logesh.N.A</H3>
 
-<H3>Register No. : 212223240078</H3>
+# Experiment 01: Implementation of Bayesian Networks
 
-<H3>Experiment 1</H3>
-
-<H3>DATE : 20.07.2026</H3>
-
-<H1 ALIGN=CENTER>Implementation of Bayesian Networks</H1>
+**Name:** Logesh N.A  
+**Register Number:** 212223240078
 
 ## Aim
-To create a Bayesian Network for the given weather dataset using Python.
+To implement a Bayesian Network using Python and understand the relationship between weather conditions and rainfall.
 
 ## Algorithm
 
-**Step 1:** Import necessary libraries such as `pandas`, `networkx`, `matplotlib.pyplot`, and the required `pybbn` modules.
+1. Import the required Python libraries.
+2. Create a weather dataset containing humidity, temperature and rainfall information.
+3. Divide humidity and temperature into Low, Medium and High categories.
+4. Create a Bayesian Network with three variables: Humidity, Temperature and Rain.
+5. Define the relationships between the variables.
+6. Calculate the Conditional Probability Distributions (CPDs).
+7. Add the CPDs to the Bayesian Network.
+8. Perform inference to find the probability of rainfall.
+9. Display the Bayesian Network graph and inference result.
 
-**Step 2:** Set pandas display options to show more columns.
+## Requirements
 
-**Step 3:** Read the weather dataset from the CSV file.
-
-**Step 4:** Remove records where the target variable `RainTomorrow` contains missing values.
-
-**Step 5:** Fill missing values in the remaining numerical columns using the column mean.
-
-**Step 6:** Create categorical bands (`HumidityBand` and `TempBand`) from the selected weather attributes.
-
-**Step 7:** Display a snapshot of the processed dataset.
-
-**Step 8:** Define a function to calculate probability distributions for the Bayesian Belief Network.
-
-**Step 9:** Create `BbnNode` objects for `HumidityBand`, `TempBand`, and `RainTomorrow` using the calculated probabilities.
-
-**Step 10:** Create the Bayesian Network by adding nodes and directed edges.
-
-**Step 11:** Convert the Bayesian Network into a Join Tree using the `InferenceController`.
-
-**Step 12:** Specify the positions of the nodes for visualization.
-
-**Step 13:** Configure the graph appearance and generate the Bayesian Network graph.
-
-**Step 14:** Display the generated Bayesian Network graph.
-
+```bash
+pip install pgmpy pandas networkx matplotlib
+```
 
 ## Program
 
 ```python
-# Install (run once)
-# pip install pybbn
-
 import pandas as pd
 import networkx as nx
 import matplotlib.pyplot as plt
 
-from pybbn.graph.dag import Bbn
-from pybbn.graph.edge import Edge, EdgeType
-from pybbn.graph.node import BbnNode
-from pybbn.graph.variable import Variable
-from pybbn.pptc.inferencecontroller import InferenceController
+from pgmpy.models import DiscreteBayesianNetwork
+from pgmpy.estimators import BayesianEstimator
+from pgmpy.inference import VariableElimination
 
-# Load dataset
-df = pd.read_csv("weatherAUS.csv")
+# 1. Create a weather dataset
+data = {
+    "HumidityBand": [
+        "Low", "Low", "Low", "Low", "Low", "Low",
+        "Medium", "Medium", "Medium", "Medium", "Medium", "Medium",
+        "High", "High", "High", "High", "High", "High"
+    ],
 
-# Data preprocessing
-df = df.dropna(subset=["RainTomorrow"])
-df = df.fillna(df.mean(numeric_only=True))
+    "TempBand": [
+        "Low", "Low", "Medium", "Medium", "High", "High",
+        "Low", "Low", "Medium", "Medium", "High", "High",
+        "Low", "Low", "Medium", "Medium", "High", "High"
+    ],
 
-# Create bands
-df["HumidityBand"] = pd.cut(
-    df["Humidity3pm"],
-    bins=[0, 30, 60, 100],
-    labels=["Low", "Medium", "High"]
+    "RainTomorrow": [
+        "Yes", "No", "Yes", "No", "No", "No",
+        "Yes", "No", "Yes", "No", "Yes", "No",
+        "Yes", "Yes", "Yes", "No", "Yes", "Yes"
+    ]
+}
+
+df = pd.DataFrame(data)
+
+print("Weather Dataset:")
+print(df.head())
+
+# 2. Define the Bayesian Network
+model = DiscreteBayesianNetwork([
+    ("HumidityBand", "RainTomorrow"),
+    ("TempBand", "RainTomorrow")
+])
+
+# 3. Calculate CPDs from the dataset
+model.fit(
+    df,
+    estimator=BayesianEstimator,
+    prior_type="BDeu"
 )
 
-df["TempBand"] = pd.cut(
-    df["Temp3pm"],
-    bins=[-10, 20, 30, 50],
-    labels=["Low", "Medium", "High"]
+# 4. Check the model
+print("\nModel is valid:", model.check_model())
+
+# 5. Display CPDs
+print("\nConditional Probability Distributions:")
+for cpd in model.get_cpds():
+    print(cpd)
+
+# 6. Perform inference
+inference = VariableElimination(model)
+
+result = inference.query(
+    variables=["RainTomorrow"],
+    evidence={
+        "HumidityBand": "High",
+        "TempBand": "High"
+    }
 )
 
-# Function to calculate probabilities
-def get_probs(data, child, parents=[]):
-    if len(parents) == 0:
-        return data[child].value_counts(normalize=True).sort_index().values.tolist()
+print("\nProbability of Rain Tomorrow:")
+print(result)
 
-    elif len(parents) == 1:
-        return pd.crosstab(
-            data[parents[0]],
-            data[child],
-            normalize="index"
-        ).sort_index().values.flatten().tolist()
-
-    elif len(parents) == 2:
-        return pd.crosstab(
-            [data[parents[0]], data[parents[1]]],
-            data[child],
-            normalize="index"
-        ).sort_index().values.flatten().tolist()
-
-# Create nodes
-humidity = BbnNode(
-    Variable(0, "HumidityBand", ["Low", "Medium", "High"]),
-    get_probs(df, "HumidityBand")
-)
-
-temp = BbnNode(
-    Variable(1, "TempBand", ["Low", "Medium", "High"]),
-    get_probs(df, "TempBand")
-)
-
-rain = BbnNode(
-    Variable(2, "RainTomorrow", ["No", "Yes"]),
-    get_probs(df, "RainTomorrow", ["HumidityBand", "TempBand"])
-)
-
-# Build Bayesian Network
-bbn = Bbn()
-bbn.add_node(humidity)
-bbn.add_node(temp)
-bbn.add_node(rain)
-
-bbn.add_edge(Edge(humidity, rain, EdgeType.DIRECTED))
-bbn.add_edge(Edge(temp, rain, EdgeType.DIRECTED))
-
-# Perform inference
-join_tree = InferenceController.apply(bbn)
-
-# Draw graph
+# 7. Draw the Bayesian Network
 G = nx.DiGraph()
-G.add_edge("HumidityBand", "RainTomorrow")
-G.add_edge("TempBand", "RainTomorrow")
+
+G.add_edges_from([
+    ("HumidityBand", "RainTomorrow"),
+    ("TempBand", "RainTomorrow")
+])
 
 pos = {
     "HumidityBand": (0, 1),
@@ -137,23 +112,22 @@ pos = {
 }
 
 plt.figure(figsize=(8, 5))
-nx.draw_networkx(
+
+nx.draw(
     G,
     pos,
-    node_color="skyblue",
-    node_size=3500,
     with_labels=True,
-    font_size=11,
+    node_color="skyblue",
+    node_size=3000,
+    font_size=10,
     font_weight="bold",
-    arrows=True,
-    arrowsize=25
+    arrows=True
 )
 
-plt.title("Bayesian Belief Network")
+plt.title("Bayesian Network")
 plt.axis("off")
 plt.show()
-````
-
+```
 
 ## Output
 
