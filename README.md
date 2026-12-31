@@ -28,105 +28,28 @@ pip install pgmpy pandas networkx matplotlib
 ## Program
 
 ```python
-import pandas as pd
-import networkx as nx
-import matplotlib.pyplot as plt
-
 from pgmpy.models import DiscreteBayesianNetwork
-from pgmpy.estimators import BayesianEstimator
+from pgmpy.factors.discrete import TabularCPD
 from pgmpy.inference import VariableElimination
 
-# 1. Create a weather dataset
-data = {
-    "HumidityBand": [
-        "Low", "Low", "Low", "Low", "Low", "Low",
-        "Medium", "Medium", "Medium", "Medium", "Medium", "Medium",
-        "High", "High", "High", "High", "High", "High"
-    ],
-
-    "TempBand": [
-        "Low", "Low", "Medium", "Medium", "High", "High",
-        "Low", "Low", "Medium", "Medium", "High", "High",
-        "Low", "Low", "Medium", "Medium", "High", "High"
-    ],
-
-    "RainTomorrow": [
-        "Yes", "No", "Yes", "No", "No", "No",
-        "Yes", "No", "Yes", "No", "Yes", "No",
-        "Yes", "Yes", "Yes", "No", "Yes", "Yes"
-    ]
-}
-
-df = pd.DataFrame(data)
-
-print("Weather Dataset:")
-print(df.head())
-
-# 2. Define the Bayesian Network
 model = DiscreteBayesianNetwork([
-    ("HumidityBand", "RainTomorrow"),
-    ("TempBand", "RainTomorrow")
+    ('Cloudy', 'Sprinkler'),
+    ('Cloudy', 'Rain'),
+    ('Sprinkler', 'WetGrass'),
+    ('Rain', 'WetGrass')
 ])
 
-# 3. Calculate CPDs from the dataset
-model.fit(
-    df,
-    estimator=BayesianEstimator,
-    prior_type="BDeu"
-)
+cpd_c = TabularCPD('Cloudy', 2, [[0.5], [0.5]])
+cpd_s = TabularCPD('Sprinkler', 2, [[0.5, 0.1], [0.5, 0.9]], evidence=['Cloudy'], evidence_card=[2])
+cpd_r = TabularCPD('Rain', 2, [[0.8, 0.2], [0.2, 0.8]], evidence=['Cloudy'], evidence_card=[2])
+cpd_w = TabularCPD('WetGrass', 2, [[0.99, 0.2, 0.1, 0.01], [0.01, 0.8, 0.9, 0.99]], evidence=['Sprinkler', 'Rain'], evidence_card=[2, 2])
 
-# 4. Check the model
-print("\nModel is valid:", model.check_model())
+model.add_cpds(cpd_c, cpd_s, cpd_r, cpd_w)
 
-# 5. Display CPDs
-print("\nConditional Probability Distributions:")
-for cpd in model.get_cpds():
-    print(cpd)
-
-# 6. Perform inference
 inference = VariableElimination(model)
+result = inference.query(['WetGrass'], evidence={'Cloudy': 1})
 
-result = inference.query(
-    variables=["RainTomorrow"],
-    evidence={
-        "HumidityBand": "High",
-        "TempBand": "High"
-    }
-)
-
-print("\nProbability of Rain Tomorrow:")
 print(result)
-
-# 7. Draw the Bayesian Network
-G = nx.DiGraph()
-
-G.add_edges_from([
-    ("HumidityBand", "RainTomorrow"),
-    ("TempBand", "RainTomorrow")
-])
-
-pos = {
-    "HumidityBand": (0, 1),
-    "TempBand": (2, 1),
-    "RainTomorrow": (1, 0)
-}
-
-plt.figure(figsize=(8, 5))
-
-nx.draw(
-    G,
-    pos,
-    with_labels=True,
-    node_color="skyblue",
-    node_size=3000,
-    font_size=10,
-    font_weight="bold",
-    arrows=True
-)
-
-plt.title("Bayesian Network")
-plt.axis("off")
-plt.show()
 ```
 
 ## Output
